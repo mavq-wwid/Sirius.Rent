@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Сириус.Аренда</title>
+<style>
+  body { font-family: -apple-system, Arial, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 16px; color: #1a1a1a; }
+  h1 { font-size: 22px; }
+  h2 { font-size: 17px; margin-top: 32px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #ddd; font-size: 14px; }
+  form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: end; }
+  label { display: flex; flex-direction: column; font-size: 12px; color: #555; gap: 4px; }
+  input, select { padding: 6px 8px; font-size: 14px; border: 1px solid #ccc; border-radius: 4px; }
+  button { padding: 7px 16px; border: none; background: #2563eb; color: white; border-radius: 4px; cursor: pointer; font-size: 14px; }
+  button:hover { background: #1d4ed8; }
+  .msg { margin-top: 10px; font-size: 14px; }
+  .msg.error { color: #c00; }
+  .msg.ok { color: #0a0; }
+</style>
+</head>
+<body>
+  <h1>Сириус.Аренда — бронирование пространств</h1>
+
+  <h2>Пространства</h2>
+  <table id="rooms-table">
+    <thead><tr><th>ID</th><th>Название</th><th>Вместимость</th><th>Оборудование</th></tr></thead>
+    <tbody></tbody>
+  </table>
+
+  <h2>Забронировать</h2>
+  <form id="booking-form">
+    <label>Пространство
+      <select id="room-select" required></select>
+    </label>
+    <label>Ваше имя
+      <input type="text" id="username" required>
+    </label>
+    <label>Начало
+      <input type="datetime-local" id="start-time" required>
+    </label>
+    <label>Окончание
+      <input type="datetime-local" id="end-time" required>
+    </label>
+    <button type="submit">Забронировать</button>
+  </form>
+  <div id="booking-msg" class="msg"></div>
+
+  <script>
+    const roomsTableBody = document.querySelector('#rooms-table tbody');
+    const roomSelect = document.getElementById('room-select');
+    const msg = document.getElementById('booking-msg');
+
+    async function loadRooms() {
+      const res = await fetch('/rooms');
+      const rooms = await res.json();
+      roomsTableBody.innerHTML = '';
+      roomSelect.innerHTML = '';
+      rooms.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${r.id}</td><td>${r.name}</td><td>${r.capacity}</td><td>${(r.equipment || []).join(', ')}</td>`;
+        roomsTableBody.appendChild(tr);
+
+        const opt = document.createElement('option');
+        opt.value = r.id;
+        opt.textContent = `${r.name} (до ${r.capacity} чел.)`;
+        roomSelect.appendChild(opt);
+      });
+    }
+
+    document.getElementById('booking-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      msg.textContent = '';
+      msg.className = 'msg';
+
+      const payload = {
+        room_id: Number(roomSelect.value),
+        username: document.getElementById('username').value,
+        start_time: document.getElementById('start-time').value,
+        end_time: document.getElementById('end-time').value,
+      };
+
+      const res = await fetch('/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        msg.textContent = `Бронирование #${data.id} успешно создано.`;
+        msg.classList.add('ok');
+      } else {
+        msg.textContent = 'Ошибка: ' + (data.detail?.[0]?.msg || JSON.stringify(data.detail));
+        msg.classList.add('error');
+      }
+    });
+
+    loadRooms();
+  </script>
+</body>
+</html>
